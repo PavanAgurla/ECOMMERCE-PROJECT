@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>E-Commerce App</title>
+</head>
+<body>
+
+<h1>Product List</h1>
+<button onclick="loadProducts()">Load Products</button>
+
+<ul id="products"></ul>
+
+<script>
+function loadProducts() {
+  fetch("https://api.example.com/products")
+    .then(res => res.json())
+    .then(data => {
+      let list = document.getElementById("products");
+      list.innerHTML = "";
+      data.forEach(p => {
+        let li = document.createElement("li");
+        li.innerText = p;
+        list.appendChild(li);
+      });
+    });
+}
+</script>
+
+</body>
+</html>

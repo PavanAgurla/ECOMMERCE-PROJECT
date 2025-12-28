@@ -1,0 +1,61 @@
+pipeline {
+  agent any
+
+  environment {
+    IMAGE_NAME = "product-service"
+    DOCKER_REPO = "mydockerhub"
+  }
+
+  stages {
+
+    stage('Checkout Code') {
+      steps {
+        git branch: 'dev',
+            url: 'https://github.com/your-org/backend-product-service.git',
+            credentialsId: 'github-token'
+      }
+    }
+
+    stage('SonarQube Scan') {
+      steps {
+        sh 'mvn sonar:sonar'
+      }
+    }
+
+    stage('Build Application') {
+      steps {
+        sh 'mvn clean package'
+      }
+    }
+
+    stage('Docker Build & Push') {
+      steps {
+        withCredentials([usernamePassword(
+          credentialsId: 'docker-creds',
+          usernameVariable: 'DOCKER_USER',
+          passwordVariable: 'DOCKER_PASS'
+        )]) {
+          sh '''
+          docker build -t $DOCKER_REPO/$IMAGE_NAME:$BUILD_ID .
+          echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin
+          docker push $DOCKER_REPO/$IMAGE_NAME:$BUILD_ID
+          '''
+        }
+      }
+    }
+
+    stage('Deploy to EKS (DEV)') {
+      when {
+        branch 'dev'
+      }
+      steps {
+        withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
+          sh '''
+          kubectl apply -f k8s/deployment.yaml
+          kubectl apply -f k8s/service.yaml
+          '''
+        }
+      }
+    }
+  }
+}
